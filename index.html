@@ -237,6 +237,9 @@ function ask(w,m,fn){return new Promise(function(res,rej){
 })}
 function timeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timeout'))},ms);p.then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}
 var arcShim=false;
+var ARC_MAX=419430400,ZIP_MAX=1073741824,PDF_MAX=314572800;
+function bigMsg(f,what,lim){return '“'+f.name+'”有 '+Math.round(f.size/1048576)+' MB,超过网页版能处理的上限('+what+' '+lim+')。网页版读取压缩包要把整个文件装进内存,会让页面崩溃。请用 WinRAR / 7-Zip 按卷拆成小文件,或转成 ZIP(CBZ)。'}
+function tooBig(f){var k=pkKind(f.name);return k==='arc'?f.size>ARC_MAX:k==='pdf'?f.size>PDF_MAX:f.size>ZIP_MAX}
 var pkJobs={},pkBad={};
 try{pkBad=JSON.parse(store('kr:bad')||'{}')||{}}catch(e){pkBad={}}
 function jobsSave(){store('kr:job',JSON.stringify(Object.keys(pkJobs).map(function(k){return {k:k,n:pkJobs[k]}})))}
@@ -254,6 +257,7 @@ var sharedW=null,sharedN=0,sharedT=0,sharedB=0;
 function sharedDrop(){if(sharedW){try{sharedW.terminate()}catch(e){}sharedW=null;sharedN=0;sharedB=0}}
 function sharedIdle(){clearTimeout(sharedT);sharedT=setTimeout(function(){if(!pkRun.arc&&!pkQ.arc.length)sharedDrop();else sharedIdle()},10000)}
 async function arcOpen(file,shared){
+  if(file.size>ARC_MAX)throw new Error(bigMsg(file,'RAR/7z','400 MB'));
   var code=$('lw').textContent,w=null;
   if(shared&&arcShim)shared=false;
   if(shared&&sharedW&&sharedN<12&&sharedB<268435456){w=sharedW;sharedN++;sharedB+=file.size}
@@ -281,6 +285,7 @@ async function arcOpen(file,shared){
 var scriptP={};
 function loadScript(u){return scriptP[u]||(scriptP[u]=new Promise(function(res,rej){var s=document.createElement('script');s.src=u;s.onload=res;s.onerror=function(){rej(new Error('脚本加载失败'))};document.head.appendChild(s)}))}
 async function pdfOpen(blob){
+  if(blob.size>PDF_MAX)throw new Error(bigMsg(blob.name?blob:{name:'PDF',size:blob.size},'PDF','300 MB'));
   if(!pdfSrc){
     try{await loadScript(PDFJS_L);if(!window.pdfjsLib)throw new Error('x');pdfSrc=PDFW_L}
     catch(e){await loadScript(PDFJS);pdfSrc=PDFW}
@@ -316,6 +321,7 @@ async function zipRepair(file){
   return {buf:buf,ent:ent};
 }
 async function zipLoad(f){
+  if(f.size>ZIP_MAX)throw new Error(bigMsg(f,'ZIP','1 GB'));
   try{return {z:await JSZip.loadAsync(f)}}catch(e){}
   var r=await zipRepair(f);repN++;
   return {z:await JSZip.loadAsync(r.buf),ent:r.ent,buf:r.buf};
@@ -933,6 +939,10 @@ async function pkMake(e){
 function pkInfo(e){
   var el=e._el;if(!el||!el.isConnected||!e.f)return;
   el.querySelector('.sz').textContent=mb(e.f.size);
+  if(tooBig(e.f)&&!el.classList.contains('dp')){
+    el.classList.add('dp');el.classList.remove('on');delete pk.sel[e.p];
+    var sb=el.querySelector('.st');sb.textContent='太大';sb.className='st';pkCount();return;
+  }
   if(pkDup(e.f)&&!el.classList.contains('dp')){
     el.classList.add('dp');el.classList.remove('on');delete pk.sel[e.p];
     var st=el.querySelector('.st');st.textContent='已在书架';st.className='st';
