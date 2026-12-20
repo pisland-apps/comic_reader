@@ -32,6 +32,9 @@ button.pri{background:var(--ac);color:var(--ac-t);border-color:var(--ac)}
 .drop b{display:block;color:var(--tx);font-size:17px;margin-bottom:4px}
 .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
 .tools input{flex:1;min-width:160px}
+.rsb{display:flex;flex-direction:column;align-items:flex-start;gap:0;line-height:1.25;text-align:left}
+.rsb .rs{display:block;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--mu)}
+.rsb:disabled{opacity:.55;cursor:default}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip[aria-pressed=true]{background:var(--ac);color:var(--ac-t);border-color:var(--ac)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:20px}
@@ -69,7 +72,7 @@ label.auto{color:var(--mu);font-size:13px;display:flex;gap:6px;align-items:cente
 #stage.fh img{max-height:100%;max-width:100%;object-fit:contain}
 #stage.fh.dbl img{max-width:50%}
 #stage.fw{align-items:flex-start}
-#stage.fw img{width:100%;max-width:none;height:auto;flex:1 1 0;min-width:0}
+#stage.fw img{width:100%;max-width:none;height:auto;flex:1 1 0;min-width:0;margin-top:auto;margin-bottom:auto}
 #stage img{display:block;user-select:none;-webkit-user-drag:none}
 #stage.sc{display:block;text-align:center}
 #stage.sc img{margin:0 auto;width:min(100%,900px);height:auto;min-height:300px}
@@ -126,7 +129,7 @@ label.auto{color:var(--mu);font-size:13px;display:flex;gap:6px;align-items:cente
     <span id="dropS">可一次选择多个文件;选好后会先显示封面,再决定导入哪些</span>
   </div>
   <input type="file" id="file" accept=".cbz,.cbr,.cb7,.cbt,.zip,.rar,.7z,.tar,.pdf" multiple class="hide">
-  <div class="tools"><button id="pickf">选择文件夹</button><button id="pickfile" class="hide">选择文件(无封面)</button><label class="auto"><input type="checkbox" id="auto"> 读完后自动清理缓存</label></div>
+  <div class="tools"><button id="resume" class="rsb" disabled><span>继续阅读</span><small class="rs"></small></button><button id="pickf">选择文件夹</button><button id="pickfile" class="hide">选择文件(无封面)</button><label class="auto"><input type="checkbox" id="auto"> 读完后自动清理缓存</label></div>
   <input type="file" id="dirin" webkitdirectory multiple class="hide">
   <div id="msg" role="status"></div>
   <div class="tools">
@@ -175,6 +178,7 @@ label.auto{color:var(--mu);font-size:13px;display:flex;gap:6px;align-items:cente
     <button id="pkx">取消</button>
     <button id="pkup" class="hide">‹ 上级</button>
     <button id="pkchg" class="hide">换文件夹</button>
+    <button id="pkref">刷新封面</button>
     <button id="pkretry" class="hide">重试封面</button>
     <b id="pkt"></b>
     <button id="pka">全选</button>
@@ -325,7 +329,10 @@ async function zipLoad(f){
     try{
       var q=await zipQuick(f),files={},ok=q.names.length>0;
       q.names.forEach(function(n){var t=q.ent[n];if(t.enc||(t.m!==0&&t.m!==8)||(t.m===8&&!window.DecompressionStream))ok=false;files[n]={dir:false}});
-      if(ok)return {z:{files:files,file:function(n){var t=q.ent[n];return t?{async:function(){return zipEntryBlob(f,t)}}:null}}};
+      if(ok)return {z:{files:files,file:function(n){
+        var mk=function(t,k){return {name:k,async:function(type){return type==='string'?zipEntryBlob(f,t).then(function(b){return b.text()}):zipEntryBlob(f,t)}}};
+        if(n instanceof RegExp){return q.names.filter(function(k){return n.test(k)}).map(function(k){return mk(q.ent[k],k)})}
+        var t=q.ent[n];return t?mk(t,n):null}}};
     }catch(e){}
   }
   if(f.size>ZIP_MAX)throw new Error(bigMsg(f,'ZIP','1 GB'));
@@ -589,7 +596,18 @@ function renderCol(g){
   list.forEach(function(s){inner.appendChild(mkCard(s))});
   g.appendChild(inner);
 }
+function lastRead(){
+  var best=null;
+  books.forEach(function(b){(b.subs||[b]).forEach(function(x){if(x.last&&(!best||x.last>best.last))best=x})});
+  return best;
+}
+function updResume(){
+  var r=$('resume');if(!r)return;
+  var b=lastRead();r._b=b;r.disabled=!b;
+  r.querySelector('.rs').textContent=b?(b._col?b._col.title+' / ':'')+b.title+(b.n>1?'  '+(Math.min(b.page+1,b.n))+'/'+b.n:''):'还没有阅读记录';
+}
 function renderLib(){
+  updResume();
   var ch=$('chips');ch.innerHTML='';
   var ser={};books.forEach(function(b){if(b.series)ser[b.series]=1});
   var items=[['all','全部'],['fav','收藏'],['hist','历史']]
@@ -864,6 +882,13 @@ var nat=function(a,b){return a.localeCompare(b,undefined,{numeric:true,sensitivi
 var pk=null,pkGen=0,thumbCache={},pend={},pkQ={zip:[],arc:[],pdf:[]},pkRun={zip:0,arc:0,pdf:0},pkLim={zip:2,arc:1,pdf:1};
 var FOLDER_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
 function fkey(f){return f.name+':'+f.size+':'+f.lastModified}
+/* 文件夹封面/数量的持久记录:重新打开后,没进去过的文件夹也能直接显示封面 */
+var fcMap=null,tkOf={};
+function fcLoad(){if(!fcMap){try{fcMap=JSON.parse(store('kr:fc')||'{}')||{}}catch(e){fcMap={}}}return fcMap}
+function fcSet(p,v){var m=fcLoad(),o=m[p];if(o&&o.n===v.n&&o.t===v.t)return;
+  delete m[p];m[p]=v;var ks=Object.keys(m);while(ks.length>1500)delete m[ks.shift()];
+  store('kr:fc',JSON.stringify(m))}
+function dpath(nd){var a=[];while(nd){a.unshift(nd.name);nd=nd.parent}return a.join('/')}
 function pkKind(n){return /\.pdf$/i.test(n)?'pdf':/\.(cbr|rar|cb7|7z|cbt|tar)$/i.test(n)?'arc':'zip'}
 function pkDup(f){var ex=books.filter(function(b){return b.id.indexOf(f.name+':'+f.size+':')===0})[0];return !!(ex&&!ex.cleared)}
 
@@ -935,7 +960,7 @@ async function coverPdf(f){
 async function ensureFile(e){if(!e.f){e.f=await e.h.getFile()}return e.f}
 async function pkMake(e){
   var f=await ensureFile(e);pkInfo(e);
-  var tk=e.k+'|'+f.size+'|'+f.lastModified,hit=await thumbGet(tk);
+  var tk=e.k+'|'+f.size+'|'+f.lastModified;tkOf[e.k]=tk;var hit=await thumbGet(tk);
   if(hit)return hit;
   var kind=await kindOf(f),b;
   if(kind==='pdf')b=await coverPdf(f);
@@ -958,9 +983,18 @@ function pkInfo(e){
   }
 }
 /* 封面队列:只给屏幕附近的条目生成,按类型限制并发 */
-function pkApply(t,u){t.done=1;if(!t.el.isConnected)return;t.el.classList.remove('ldg');if(u==='x')t.el.classList.add('nt');else t.img.src=u}
+function pkApply(t,u){t.done=1;
+  if(t.dir&&t.e&&u!=='x'&&pk&&pk.root&&pk.root.h&&tkOf[t.e.k])fcSet(t.dir,{n:t.n,t:tkOf[t.e.k]});
+  if(!t.el.isConnected)return;t.el.classList.remove('ldg');if(u==='x')t.el.classList.add('nt');else t.img.src=u}
 function pkNeed(t){
   if(t.done)return;
+  if(!t.e){
+    if(!t.fi||t.fiTry)return;t.fiTry=1;
+    var ck='fc:'+t.dir,c0=thumbCache[ck];
+    if(c0){pkApply(t,c0);return}
+    thumbGet(t.fi.t).then(function(b){if(b&&b.size){var u=URL.createObjectURL(b);thumbCache[ck]=u;pkApply(t,u)}},function(){});
+    return;
+  }
   var key=t.e.k,c=thumbCache[key];
   if(pkBad[key]){pkApply(t,'x');return}
   if(c){pkApply(t,c);if(!t.e.f&&t.e.h)ensureFile(t.e).then(function(){pkInfo(t.e)},function(){});else pkInfo(t.e);return}
@@ -996,14 +1030,16 @@ function pkCount(){
   $('pko').textContent='导入('+n+')';$('pko').disabled=!n;
 }
 function pkFolder(nd,io){
-  var b=document.createElement('button'),l=pkAll(nd);
+  var b=document.createElement('button'),l=pkAll(nd),dp=dpath(nd),fi=pk.root.h?fcLoad()[dp]:null;
   b.className='k pkd';
   b.innerHTML='<span class="ph">'+FOLDER_SVG+'</span><img alt=""><span class="sh"></span><span class="st ld"></span><span class="ti"></span>';
   var st=b.querySelector('.st');
-  if(nd.loaded||!nd.h)st.textContent=l.length+' 本';else st.className='st ld hide';
+  if(nd.loaded||!nd.h)st.textContent=l.length+' 本';else if(fi)st.textContent=fi.n+' 本';else st.className='st ld hide';
   b.querySelector('.ti').textContent=nd.name;
   b.onclick=function(){pkGo(nd)};
-  if(l[0]){b._t={el:b,img:b.querySelector('img'),e:l[0]};io.observe(b)}
+  if(l[0]){b._t={el:b,img:b.querySelector('img'),e:l[0],dir:dp,n:l.length};io.observe(b);
+    if(pk.root.h&&tkOf[l[0].k])fcSet(dp,{n:l.length,t:tkOf[l[0].k]})}
+  else if(fi&&!nd.loaded){b._t={el:b,img:b.querySelector('img'),e:null,fi:fi,dir:dp};io.observe(b)}
   return b;
 }
 function pkTile(e,io){
@@ -1116,6 +1152,29 @@ function pkClose(){
   hsync();
 }
 $('pkx').onclick=pkClose;
+function thumbDelPrefix(p){if(!DB)return Promise.resolve();try{return rq(st('thumbs','readwrite').delete(IDBKeyRange.bound(p,p+'\uffff'))).catch(function(){})}catch(e){return Promise.resolve()}}
+$('pkref').onclick=async function(){
+  if(!pk||!pk.cur)return;
+  var nd=pk.cur,dirs=[],ents=[];
+  /* 只处理已经读取过的这一层及其子文件夹;没进去过的文件夹保持原样 */
+  (function walk(n){dirs.push(n);ents=ents.concat(n.files);Object.keys(n.dirs).forEach(function(k){var c=n.dirs[k];if(c.loaded||!c.h)walk(c)})})(nd);
+  pkBad={};badSave();$('pkretry').classList.add('hide');
+  var m=fcLoad();
+  dirs.forEach(function(n){var d=dpath(n);delete m[d];delete thumbCache['fc:'+d]});
+  store('kr:fc',JSON.stringify(m));
+  var jobs=[];
+  ents.forEach(function(e){
+    var u=thumbCache[e.k];if(typeof u==='string'&&u.indexOf('blob:')===0)try{URL.revokeObjectURL(u)}catch(x){}
+    delete thumbCache[e.k];delete tkOf[e.k];delete pend[e.k];
+    if(e.h)e.f=null;
+    jobs.push(thumbDelPrefix(e.k+'|'));
+  });
+  pkQ.zip.length=0;pkQ.arc.length=0;pkQ.pdf.length=0;pend={};
+  await Promise.all(jobs);
+  if(!pk||pk.cur!==nd)return;
+  nd._st=$('pkc').scrollTop;
+  pkRender();
+};
 $('pkretry').onclick=function(){pkBad={};badSave();$('pkretry').classList.add('hide');if(pk&&pk.cur)pkRender()};
 $('pkup').onclick=function(){if(pk.cur.parent&&pk.cur!==pk.root){pk.cur._st=$('pkc').scrollTop;pk.cur=pk.cur.parent;pkRender()}};
 $('pka').onclick=function(){
@@ -1163,8 +1222,9 @@ async function browseFolder(){
   return pickFolder();
 }
 $('pickf').onclick=pickFolder;
+$('resume').onclick=function(){var b=this._b;if(!b)return;if((b._col||b).cleared)relink(b._col||b);else openBook(b)};
 $('pickfile').onclick=function(){$('file').click()};
-if(CAN_DIR){$('dropT').textContent='点击浏览文件夹(显示封面)';$('dropS').textContent='首次选一个存放漫画的文件夹,之后会自动记住;也可以直接拖入文件';$('pickfile').classList.remove('hide')}
+if(CAN_DIR){$('pickf').classList.add('hide');$('dropT').textContent='点击浏览文件夹(显示封面)';$('dropS').textContent='首次选一个存放漫画的文件夹,之后会自动记住;也可以直接拖入文件';$('pickfile').classList.remove('hide')}
 $('pkchg').onclick=function(){pkClose();pickFolder()};
 if(CAN_DIR)$('pkchg').classList.remove('hide');
 $('dirin').onchange=function(e){
