@@ -3,7 +3,7 @@
   "short_name": "Kuro",
   "description": "离线漫画阅读器:CBZ、CBR、CB7、PDF",
   "lang": "zh-CN",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
