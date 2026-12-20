@@ -237,9 +237,9 @@ function ask(w,m,fn){return new Promise(function(res,rej){
 })}
 function timeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timeout'))},ms);p.then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}
 var arcShim=false;
-var ARC_MAX=419430400,ZIP_MAX=1073741824,PDF_MAX=314572800;
-function bigMsg(f,what,lim){return '“'+f.name+'”有 '+Math.round(f.size/1048576)+' MB,超过网页版能处理的上限('+what+' '+lim+')。网页版读取压缩包要把整个文件装进内存,会让页面崩溃。请用 WinRAR / 7-Zip 按卷拆成小文件,或转成 ZIP(CBZ)。'}
-function tooBig(f){var k=pkKind(f.name);return k==='arc'?f.size>ARC_MAX:k==='pdf'?f.size>PDF_MAX:f.size>ZIP_MAX}
+var ARC_MAX=1503238554,ZIP_MAX=1073741824,PDF_MAX=314572800,QUICK_MIN=50331648;
+function bigMsg(f,what,lim){return '“'+f.name+'”有 '+Math.round(f.size/1048576)+' MB,超过网页版能处理的上限('+what+' '+lim+')。网页版读取压缩包要把整个文件装进内存,会让页面崩溃。请用 WinRAR / 7-Zip 按卷拆成小文件,或转成 ZIP(CBZ,压缩方式选“存储”)。'}
+function tooBig(f){var k=pkKind(f.name);return k==='arc'?f.size>ARC_MAX:k==='pdf'?f.size>PDF_MAX:false}
 var pkJobs={},pkBad={};
 try{pkBad=JSON.parse(store('kr:bad')||'{}')||{}}catch(e){pkBad={}}
 function jobsSave(){store('kr:job',JSON.stringify(Object.keys(pkJobs).map(function(k){return {k:k,n:pkJobs[k]}})))}
@@ -257,7 +257,7 @@ var sharedW=null,sharedN=0,sharedT=0,sharedB=0;
 function sharedDrop(){if(sharedW){try{sharedW.terminate()}catch(e){}sharedW=null;sharedN=0;sharedB=0}}
 function sharedIdle(){clearTimeout(sharedT);sharedT=setTimeout(function(){if(!pkRun.arc&&!pkQ.arc.length)sharedDrop();else sharedIdle()},10000)}
 async function arcOpen(file,shared){
-  if(file.size>ARC_MAX)throw new Error(bigMsg(file,'RAR/7z','400 MB'));
+  if(file.size>ARC_MAX)throw new Error(bigMsg(file,'RAR/7z','1.4 GB'));
   var code=$('lw').textContent,w=null;
   if(shared&&arcShim)shared=false;
   if(shared&&sharedW&&sharedN<12&&sharedB<268435456){w=sharedW;sharedN++;sharedB+=file.size}
@@ -321,6 +321,13 @@ async function zipRepair(file){
   return {buf:buf,ent:ent};
 }
 async function zipLoad(f){
+  if(f.size>=QUICK_MIN){
+    try{
+      var q=await zipQuick(f),files={},ok=q.names.length>0;
+      q.names.forEach(function(n){var t=q.ent[n];if(t.enc||(t.m!==0&&t.m!==8)||(t.m===8&&!window.DecompressionStream))ok=false;files[n]={dir:false}});
+      if(ok)return {z:{files:files,file:function(n){var t=q.ent[n];return t?{async:function(){return zipEntryBlob(f,t)}}:null}}};
+    }catch(e){}
+  }
   if(f.size>ZIP_MAX)throw new Error(bigMsg(f,'ZIP','1 GB'));
   try{return {z:await JSZip.loadAsync(f)}}catch(e){}
   var r=await zipRepair(f);repN++;
@@ -872,7 +879,8 @@ async function zipQuick(f){
   for(var k=0;k<cnt&&p+46<=cd.byteLength;k++){
     if(cd.getUint32(p,true)!==0x02014b50)break;
     var fl=cd.getUint16(p+8,true),m=cd.getUint16(p+10,true),c=cd.getUint32(p+20,true),nl=cd.getUint16(p+28,true),el=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true),off=cd.getUint32(p+42,true);
-    var nm=td.decode(new Uint8Array(cd.buffer,p+46,nl));
+    var nb=new Uint8Array(cd.buffer,p+46,nl),nm=td.decode(nb);
+    if(nm.indexOf('\ufffd')>=0){nm='';for(var q=0;q<nb.length;q++)nm+=String.fromCharCode(nb[q])}
     if(nm.charAt(nm.length-1)!=='/'){names.push(nm);ent[nm]={m:m,c:c,o:off,enc:fl&1}}
     p+=46+nl+el+cl;
   }
