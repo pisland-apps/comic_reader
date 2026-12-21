@@ -824,7 +824,7 @@ async function coverZip(f){
   return coverSlow(f,'zip');
 }
 async function coverPdf(f){
-  if(f.size>157286400)throw new Error('big');
+  if(f.size>PDF_MAX)throw new Error('big');
   var d=await pdfOpen(f);
   try{
     var pg=await d.getPage(1),v0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:Math.min(2,360/v0.width)}),c=document.createElement('canvas');
@@ -1182,7 +1182,7 @@ var _rl=renderLib;renderLib=function(){_rl.apply(this,arguments);hsync()};
 var _ob=openBook;openBook=async function(b){await _ob(b);hsync()};
 
 /* ---------- 启动 ---------- */
-var APP_VER='v10';   /* 与 sw.js 里的 V = 'kuro-v10' 保持一致(tests 会检查) */
+var APP_VER='v11';   /* 与 sw.js 里的 V = 'kuro-v11' 保持一致(tests 会检查) */
 $('ver').textContent=APP_VER;
 dbOpen().then(metaAll).then(function(all){
   books=all;books.forEach(linkCol);renderLib();
