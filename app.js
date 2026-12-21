@@ -589,10 +589,21 @@ async function prepSplit(b){
   if(b.sp.indexOf('1')<0){b.split=false;msg('这本书里没有找到横向的双页扫描,不需要拆分。');metaPut(b);return}
   buildUnits(b);
 }
+var failWhy={};
+/* 页面读不出来时显示在页面位置上的说明图(SVG,不需要内联样式) */
+function failImg(i){
+  var why=failWhy[i]||'',l1='第 '+(i+1)+' 页读取失败',l2,l3;
+  if(why==='timeout'){l2='等了很久没有结果';l3='翻走再翻回来会重试'}
+  else if(cur&&cur.kind==='arc'){l2='这个 RAR / 7z 用了阅读器不支持的压缩方式';l3='请用 7-Zip 转成 CBZ(ZIP)再导入'}
+  else{l2='这一页的数据读不出来';l3='文件可能损坏;翻走再翻回来会重试'}
+  var t=function(y,txt,sz,op){return '<text x="320" y="'+y+'" text-anchor="middle" font-size="'+sz+'" fill="#9aa0aa" fill-opacity="'+op+'" font-family="sans-serif">'+txt+'</text>'};
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'+t(150,l1,28,1)+t(200,l2,20,.9)+t(235,l3,20,.9)+'</svg>';
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+}
 function getUrl(i){
   if(i<0||i>=N())return Promise.resolve('');
   if(!urls[i]){
-    var u=cur._u?cur._u[i]:{p:i},p=timeout(Promise.resolve().then(function(){return cur._src.get(u.p)}),PAGE_MS).then(function(b){return u.h?cropHalf(b,u.h==='R'):b}).then(function(b){return URL.createObjectURL(b)}).catch(function(){if(urls[i]===p)delete urls[i];return ''});  /* 失败不缓存,下次会重试 */
+    var u=cur._u?cur._u[i]:{p:i},p=timeout(Promise.resolve().then(function(){return cur._src.get(u.p)}),PAGE_MS).then(function(b){return u.h?cropHalf(b,u.h==='R'):b}).then(function(b){return URL.createObjectURL(b)}).catch(function(e){failWhy[i]=(e&&e.message)||'';if(urls[i]===p)delete urls[i];return ''});  /* 失败不缓存,下次会重试 */
     urls[i]=p;
   }
   return urls[i];
@@ -663,9 +674,9 @@ async function show(){
   var srcs=await Promise.all(idxs.map(getUrl));clearTimeout(tm);
   if(my!==sp)return;
   s.innerHTML='';
-  srcs.forEach(function(u){var im=document.createElement('img');if(u)im.src=u;im.alt='';s.appendChild(im)});
+  srcs.forEach(function(u,k){var im=document.createElement('img');im.src=u||failImg(idxs[k]);im.alt='';s.appendChild(im)});
   s.scrollTop=0;setPage(spreads[sp][0]);
-  if(srcs.indexOf('')>=0)$('pg').textContent+='  · 这一页读取失败,翻走再翻回来会重试';
+  if(srcs.indexOf('')>=0)$('pg').textContent+='  · 有页面读取失败';
   var nx=spreads[sp+1],pv=spreads[sp-1];if(nx)nx.forEach(getUrl);if(pv)pv.forEach(getUrl);
   var a=spreads[Math.max(0,sp-2)],b=spreads[Math.min(spreads.length-1,sp+3)];
   trimUrls(Math.min.apply(null,a),Math.max.apply(null,b));
@@ -681,7 +692,7 @@ function setPage(p){
 function buildScroll(page){
   var s=$('stage'),imgs=[];
   io=new IntersectionObserver(function(es){es.forEach(function(e){
-    if(e.isIntersecting&&!e.target.src){getUrl(+e.target.dataset.i).then(function(u){if(u){e.target.src=u;e.target.style.minHeight=''}})}
+    if(e.isIntersecting&&!e.target.src){getUrl(+e.target.dataset.i).then(function(u){e.target.src=u||failImg(+e.target.dataset.i);e.target.style.minHeight=''})}
   })},{root:s,rootMargin:'1500px 0px'});
   for(var i=0;i<N();i++){var im=document.createElement('img');im.dataset.i=i;im.alt='';im.style.minHeight='700px';s.appendChild(im);imgs.push(im);io.observe(im)}
   var tick=false;
@@ -1183,7 +1194,7 @@ var _rl=renderLib;renderLib=function(){_rl.apply(this,arguments);hsync()};
 var _ob=openBook;openBook=async function(b){await _ob(b);hsync()};
 
 /* ---------- 启动 ---------- */
-var APP_VER='v14';   /* 与 sw.js 里的 V = 'kuro-v14' 保持一致(tests 会检查) */
+var APP_VER='v15';   /* 与 sw.js 里的 V = 'kuro-v15' 保持一致(tests 会检查) */
 $('ver').textContent=APP_VER;
 dbOpen().then(metaAll).then(function(all){
   books=all;books.forEach(linkCol);renderLib();
