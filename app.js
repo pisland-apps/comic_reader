@@ -1182,7 +1182,7 @@ var _rl=renderLib;renderLib=function(){_rl.apply(this,arguments);hsync()};
 var _ob=openBook;openBook=async function(b){await _ob(b);hsync()};
 
 /* ---------- 启动 ---------- */
-var APP_VER='v11';   /* 与 sw.js 里的 V = 'kuro-v11' 保持一致(tests 会检查) */
+var APP_VER='v12';   /* 与 sw.js 里的 V = 'kuro-v12' 保持一致(tests 会检查) */
 $('ver').textContent=APP_VER;
 dbOpen().then(metaAll).then(function(all){
   books=all;books.forEach(linkCol);renderLib();

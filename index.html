@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#121316">
+<meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f3f1" media="(prefers-color-scheme: light)">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Kuro 网页漫画阅读器</title>
@@ -19,7 +20,8 @@
     <span id="dropS">可一次选择多个文件;选好后会先显示封面,再决定导入哪些</span>
   </div>
   <input type="file" id="file" accept=".cbz,.cbr,.cb7,.cbt,.zip,.rar,.7z,.tar,.pdf" multiple class="hide">
-  <div class="tools"><button id="resume" class="rsb" disabled><span>继续阅读</span><small class="rs"></small></button><button id="pickf">选择文件夹</button><button id="pickfile" class="hide">选择文件(无封面)</button><label class="auto"><input type="checkbox" id="auto"> 读完后自动清理缓存</label><label class="auto"><input type="checkbox" id="tapsc"> 点边缘先滚动再翻页</label><label class="auto hide" id="linkL"><input type="checkbox" id="link"> 导入时不复制文件(直接读原文件)</label></div>
+  <div class="tools"><button id="resume" class="rsb" disabled><span>继续阅读</span><small class="rs"></small></button><button id="pickf">选择文件夹</button><button id="pickfile" class="hide">选择文件(无封面)</button></div>
+  <div class="opts"><label class="auto"><input type="checkbox" id="auto"> 读完后自动清理缓存</label><label class="auto"><input type="checkbox" id="tapsc"> 点边缘先滚动再翻页</label><label class="auto hide" id="linkL"><input type="checkbox" id="link"> 导入时不复制文件(直接读原文件)</label></div>
   <div id="stor" class="stor"><span id="stt"></span><button id="stthumb" class="sm">清理封面缓存</button><button id="stdone" class="sm">清理已读完的书</button></div>
   <input type="file" id="dirin" webkitdirectory multiple class="hide">
   <div id="msg" role="status"></div>
