@@ -1,15 +1,21 @@
 /* Kuro 网页漫画阅读器 — 离线缓存。改动 index.html 后把 V 的数字加 1,可强制更新。 */
-const V = 'kuro-v8';
+const V = 'kuro-v10';
 const CORE = [
-  './', './manifest.json',
+  './', './style.css', './app.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
-  './vendor/jszip.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js'
+  './vendor/jszip.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js', './vendor/archive-worker.js'
 ];
 /* 经过重定向的响应不能直接给页面用(Chrome 会报错),所以存之前先复制成普通响应 */
 async function clean(res) {
   if (!res.redirected && res.type !== 'opaqueredirect') return res;
   const b = await res.blob();
   return new Response(b, {status: 200, statusText: 'OK', headers: res.headers});
+}
+/* 用 ETag / Last-Modified / 长度判断文件有没有变,变了就通知页面显示“有新版本” */
+const sig = r => r ? [r.headers.get('etag'), r.headers.get('last-modified'), r.headers.get('content-length')].join('|') : '';
+async function notify() {
+  const cs = await self.clients.matchAll({type: 'window'});
+  cs.forEach(c => c.postMessage({type: 'UPDATED'}));
 }
 async function put(c, key, res) {
   if (!res || !res.ok) return;
@@ -39,7 +45,11 @@ self.addEventListener('fetch', e => {
     const hit = await c.match(key, {ignoreSearch: true});
     /* 有缓存就立刻用,同时在后台更新(下次打开即是新版) */
     const upd = fetch(nav ? new Request('./', {cache: 'no-cache'}) : r).then(async res => {
-      if (res && res.ok && res.type === 'basic') await put(c, key, res.clone());
+      if (res && res.ok && res.type === 'basic') {
+        const changed = hit && sig(hit) !== '||' && sig(res) !== '||' && sig(hit) !== sig(res);
+        await put(c, key, res.clone());
+        if (changed) await notify();
+      }
       return res;
     }).catch(() => null);
     if (hit) { e.waitUntil(upd); return hit; }
