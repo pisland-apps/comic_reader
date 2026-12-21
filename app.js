@@ -1,6 +1,6 @@
 (function(){
 var $=function(i){return document.getElementById(i)};
-var PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',PDFW='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',PDFJS_L='vendor/pdf.min.js',PDFW_L='vendor/pdf.worker.min.js',pdfSrc=null;
+var PDFJS_L='vendor/pdf.min.js',PDFW_L='vendor/pdf.worker.min.js',pdfSrc=null;
 var IMG=/\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 var relinked=null,openCol=null,books=[],cur=null,mode='auto',rtl=false,fitW=false,em='single',spreads=[],sp=0,urls={},io=null,view='all',DB=null,mem={},memF={},wake=null,saveT=0;
 
@@ -139,11 +139,10 @@ function loadScript(u){return scriptP[u]||(scriptP[u]=new Promise(function(res,r
 async function pdfOpen(blob){
   if(blob.size>PDF_MAX)throw new Error(bigMsg(blob.name?blob:{name:'PDF',size:blob.size},'PDF','300 MB'));
   if(!pdfSrc){
-    try{await loadScript(PDFJS_L);if(!window.pdfjsLib)throw new Error('x');pdfSrc=PDFW_L}
-    catch(e){await loadScript(PDFJS);pdfSrc=PDFW}
+    await loadScript(PDFJS_L);if(!window.pdfjsLib)throw new Error('PDF 组件加载失败');pdfSrc=PDFW_L;
   }
   pdfjsLib.GlobalWorkerOptions.workerSrc=pdfSrc;
-  return pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;
+  return pdfjsLib.getDocument({data:await blob.arrayBuffer(),isEvalSupported:false}).promise;
 }
 async function pdfPage(doc,i){
   var pg=await doc.getPage(i+1),sc=Math.min(3,Math.max(1.5,(window.devicePixelRatio||1)*1.2));
@@ -1182,7 +1181,7 @@ var _rl=renderLib;renderLib=function(){_rl.apply(this,arguments);hsync()};
 var _ob=openBook;openBook=async function(b){await _ob(b);hsync()};
 
 /* ---------- 启动 ---------- */
-var APP_VER='v12';   /* 与 sw.js 里的 V = 'kuro-v12' 保持一致(tests 会检查) */
+var APP_VER='v13';   /* 与 sw.js 里的 V = 'kuro-v13' 保持一致(tests 会检查) */
 $('ver').textContent=APP_VER;
 dbOpen().then(metaAll).then(function(all){
   books=all;books.forEach(linkCol);renderLib();
