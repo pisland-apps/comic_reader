@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; font-src 'self' data: blob:; connect-src 'self' data: blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#121316" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f3f3f1" media="(prefers-color-scheme: light)">
@@ -38,7 +39,7 @@
     <label>标题<input type="text" id="etitle"></label>
     <label>标签(用逗号分隔)<input type="text" id="etags" placeholder="例如:冒险, 已读完"></label>
     <label>系列(同系列的书放在一起,读完自动接下一卷)<input type="text" id="eser" placeholder="例如:好小子"></label>
-    <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="efav"> 收藏</label>
+    <label class="favl"><input type="checkbox" id="efav"> 收藏</label>
     <div class="row">
       <button id="eclr">清理缓存</button><button id="edel">删除</button>
       <button id="ecl">取消</button>
@@ -83,14 +84,6 @@
 
 <script src="vendor/jszip.min.js"></script>
 <script src="app.js"></script>
-<script>
-if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){
-  var hadSW=!!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='UPDATED'&&window.__kuroUpdate)window.__kuroUpdate()});
-  navigator.serviceWorker.register('sw.js').then(function(reg){
-    reg.addEventListener('updatefound',function(){var nw=reg.installing;if(nw)nw.addEventListener('statechange',function(){if(nw.state==='installed'&&hadSW&&window.__kuroUpdate)window.__kuroUpdate()})});
-  }).catch(function(){});
-}
-</script>
+<script src="sw-register.js"></script>
 </body>
 </html>

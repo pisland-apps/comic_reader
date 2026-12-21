@@ -1,7 +1,7 @@
 /* Kuro 网页漫画阅读器 — 离线缓存。改动 index.html 后把 V 的数字加 1,可强制更新。 */
-const V = 'kuro-v13';
+const V = 'kuro-v14';
 const CORE = [
-  './', './style.css', './app.js', './manifest.json',
+  './', './style.css', './app.js', './sw-register.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
   './vendor/jszip.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js', './vendor/archive-worker.js'
 ];

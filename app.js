@@ -50,7 +50,9 @@ function shim(code){
   var w={onmessage:null,onerror:null,terminate:function(){},postMessage:function(m){setTimeout(function(){if(fs.onmessage)fs.onmessage({data:m})})}};
   window.__ks=fs;
   var s=document.createElement('script');
-  s.textContent='(function(self,importScripts){'+code+'\n}).call(window.__ks,window.__ks,undefined);';
+  s.src=URL.createObjectURL(new Blob(['(function(self,importScripts){'+code+'\n}).call(window.__ks,window.__ks,undefined);'],{type:'text/javascript'}));
+  var ready=new Promise(function(r){s.onload=r});
+  w.postMessage=function(m){ready.then(function(){if(fs.onmessage)fs.onmessage({data:m})})};
   document.head.appendChild(s);
   return w;
 }
@@ -1181,7 +1183,7 @@ var _rl=renderLib;renderLib=function(){_rl.apply(this,arguments);hsync()};
 var _ob=openBook;openBook=async function(b){await _ob(b);hsync()};
 
 /* ---------- 启动 ---------- */
-var APP_VER='v13';   /* 与 sw.js 里的 V = 'kuro-v13' 保持一致(tests 会检查) */
+var APP_VER='v14';   /* 与 sw.js 里的 V = 'kuro-v14' 保持一致(tests 会检查) */
 $('ver').textContent=APP_VER;
 dbOpen().then(metaAll).then(function(all){
   books=all;books.forEach(linkCol);renderLib();

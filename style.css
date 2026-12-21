@@ -120,3 +120,4 @@ label.auto input{margin:0;width:16px;height:16px;accent-color:var(--ac)}
 .rsb:not(:disabled) .rs{color:inherit}
 @media (min-width:700px){#grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px}}
 @media (hover:hover){#grid .k:hover{box-shadow:0 6px 18px rgba(0,0,0,.3)}}
+#ed label.favl{display:flex;gap:8px;align-items:center}
