@@ -1008,7 +1008,7 @@ async function scanOpen(d){
   pk={root:root,cur:root,sel:{},tiles:[],io:null};
   $('pk').classList.remove('hide');hsync();$('pkc').innerHTML='<div class="empty">读取中…</div>';
   $('pkt').textContent=d.name;$('pkup').classList.add('hide');$('pka').disabled=true;$('pko').disabled=true;$('pko').textContent='导入(0)';
-  try{await listDir(root)}catch(x){pkClose();msg('无法读取这个文件夹。');return}
+  try{await listDir(root)}catch(x){pkClose();msg('无法读取这个文件夹。');return false}
   if($('pk').classList.contains('hide')||pk.root!==root)return;
   var pos=null;try{pos=JSON.parse(store('kr:pkpos')||'null')}catch(x){}
   if(pos&&pos.root===root.name&&pos.path&&pos.path.length){
@@ -1104,10 +1104,22 @@ async function browseFolder(){
     try{
       var pm=await h.queryPermission({mode:'read'});
       if(pm!=='granted')pm=await h.requestPermission({mode:'read'});
-      if(pm==='granted'){await scanOpen(h);return}
+      if(pm==='granted'){
+        if(await scanOpen(h)===false)await lostFolder(h.name);
+        return;
+      }
     }catch(e){msg('上次的文件夹打不开了,请重新选择。')}
   }
   return pickFolder();
+}
+/* 记住的文件夹被删除/改名/移动,或 U 盘没插:让用户重新选。
+   旧记录不删,U 盘插回来后还能直接打开;选了新文件夹才会覆盖。 */
+async function lostFolder(name){
+  var t='找不到上次的文件夹「'+name+'」(可能已删除、移动,或 U 盘没插上)。请再点一次,选择新的文件夹。';
+  msg(t);
+  if(navigator.userActivation&&!navigator.userActivation.isActive)return;
+  await pickFolder();
+  if($('pk').classList.contains('hide')&&!$('msg').textContent)msg(t);
 }
 $('pickf').onclick=pickFolder;
 $('resume').onclick=function(){var b=this._b;if(!b)return;if((b._col||b).cleared)relink(b._col||b);else openBook(b)};
@@ -1194,7 +1206,7 @@ var _rl=renderLib;renderLib=function(){_rl.apply(this,arguments);hsync()};
 var _ob=openBook;openBook=async function(b){await _ob(b);hsync()};
 
 /* ---------- 启动 ---------- */
-var APP_VER='v15';   /* 与 sw.js 里的 V = 'kuro-v15' 保持一致(tests 会检查) */
+var APP_VER='v16';   /* 与 sw.js 里的 V = 'kuro-v16' 保持一致(tests 会检查) */
 $('ver').textContent=APP_VER;
 dbOpen().then(metaAll).then(function(all){
   books=all;books.forEach(linkCol);renderLib();
