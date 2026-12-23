@@ -66,6 +66,37 @@ function ask(w,m,fn){return new Promise(function(res,rej){
 function timeout(p,ms){return new Promise(function(res,rej){var t=setTimeout(function(){rej(new Error('timeout'))},ms);p.then(function(v){clearTimeout(t);res(v)},function(e){clearTimeout(t);rej(e)})})}
 /* RAR/7z 逐页提取:串行排队;解压器报错或这一页没有数据时立刻失败;
    超过 ms 没回应就当作卡死,重启解压器并重新打开压缩包,避免这一本后面所有页都跟着卡住 */
+/* 备用解压器(官方 UnRAR):libarchive 解不了某些 RAR(如带 filter 的页面)时才加载。
+   按“第几个文件”取,避免两个解压器对中文文件名的写法不同 */
+var unrarCode=null;
+function unrarFallback(file,list){
+  var opening=null,w=null,chain=Promise.resolve(),closed=false;
+  function start(){
+    return opening||(opening=(async function(){
+      var sig=new Uint8Array(await file.slice(0,4).arrayBuffer());
+      if(String.fromCharCode.apply(null,sig)!=='Rar!')throw new Error('not rar');
+      if(!unrarCode){var r=await fetch('vendor/unrar-worker.js');if(!r.ok)throw new Error('load');unrarCode=await r.text()}
+      var u=URL.createObjectURL(new Blob([unrarCode],{type:'text/javascript'}));
+      var c=new Worker(u);URL.revokeObjectURL(u);w=c;
+      await timeout(ask(c,{type:'HELLO'},function(d,res){if(d.type==='READY')res()}),10000);
+      await timeout(ask(c,{type:'OPEN',file:file},function(d,res,rej){if(d.type==='OPENED')res();else if(d.type==='ERROR')rej(new Error('open'))}),ARC_MS);
+    })().catch(function(e){stop();throw e}));
+  }
+  function stop(){if(w){w.terminate();w=null}opening=null}
+  return {
+    get:function(p){
+      var r=chain.then(async function(){
+        if(closed)throw new Error('closed');
+        await start();
+        return timeout(ask(w,{type:'EXTRACT_AT',index:list.indexOf(p)},function(d,res,rej){
+          if(d.type==='FILE')res(new Blob([d.entry.fileData]));else if(d.type==='NOFILE'||d.type==='ERROR')rej(new Error('解压失败'));
+        }),ARC_MS).catch(function(e){if(e&&e.message==='timeout')stop();throw e});
+      });
+      chain=r.catch(function(){});return r;
+    },
+    close:function(){closed=true;stop()}
+  };
+}
 function arcGetter(h){
   var chain=Promise.resolve();
   return function(p){
@@ -132,7 +163,9 @@ async function arcOpen(file,shared){
     h.w=c;
     await ask(c,{type:'OPEN',file:file},function(d,res,rej){if(d.type==='OPENED')res();else if(d.type==='ERROR')rej(new Error('open'))});
   }};
-  return {list:list,close:function(){if(shared&&h.w===sharedW){sharedIdle();return}try{h.w.terminate()}catch(e){}},get:arcGetter(h)};
+  var main=arcGetter(h),alt=unrarFallback(file,list);
+  return {list:list,close:function(){alt.close();if(shared&&h.w===sharedW){sharedIdle();return}try{h.w.terminate()}catch(e){}},
+    get:function(p){return main(p).catch(function(e){return alt.get(p).catch(function(){throw e})})}};
 }
 
 /* ---------- PDF ---------- */
@@ -1216,7 +1249,7 @@ var _rl=renderLib;renderLib=function(){_rl.apply(this,arguments);hsync()};
 var _ob=openBook;openBook=async function(b){await _ob(b);hsync()};
 
 /* ---------- 启动 ---------- */
-var APP_VER='v17';   /* 与 sw.js 里的 V = 'kuro-v17' 保持一致(tests 会检查) */
+var APP_VER='v18';   /* 与 sw.js 里的 V = 'kuro-v18' 保持一致(tests 会检查) */
 $('ver').textContent=APP_VER;
 dbOpen().then(metaAll).then(function(all){
   books=all;books.forEach(linkCol);renderLib();

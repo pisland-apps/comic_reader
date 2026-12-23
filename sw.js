@@ -1,9 +1,9 @@
 /* Kuro 网页漫画阅读器 — 离线缓存。改动 index.html 后把 V 的数字加 1,可强制更新。 */
-const V = 'kuro-v17';
+const V = 'kuro-v18';
 const CORE = [
   './', './style.css', './app.js', './sw-register.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
-  './vendor/jszip.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js', './vendor/archive-worker.js'
+  './vendor/jszip.min.js', './vendor/pdf.min.js', './vendor/pdf.worker.min.js', './vendor/archive-worker.js', './vendor/unrar-worker.js'
 ];
 /* 经过重定向的响应不能直接给页面用(Chrome 会报错),所以存之前先复制成普通响应 */
 async function clean(res) {
