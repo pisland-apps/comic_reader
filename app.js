@@ -212,6 +212,15 @@ async function thumb(blob){
 }
 function sortPages(a){a.sort(function(x,y){return x.localeCompare(y,undefined,{numeric:true,sensitivity:'base'})});return a}
 function imgOnly(names){return names.filter(function(n){return IMG.test(n)&&n.indexOf('__MACOSX')<0&&n.split('/').pop().charAt(0)!=='.'})}
+/* RAR / 7z 里个别页解不出来时,换后面的页做封面,不让整本导入失败 */
+var skipNotes=[];
+async function coverPage(get,pages,name){
+  for(var i=0;i<pages.length&&i<10;i++){
+    try{var b=await get(pages[i]);if(i)skipNotes.push('“'+name+'”有页面读不出来:'+pages.slice(0,i).map(baseName).join('、'));return b}
+    catch(e){if(e&&e.message==='timeout')throw e}
+  }
+  throw new Error('里面的图片解不出来(文件损坏或压缩方式不支持),请用 7-Zip 转成 CBZ 再导入');
+}
 async function importFile(f){
   var id=f.name+':'+f.size+':'+f.lastModified;
   var ex=books.filter(function(b){return b.id.indexOf(f.name+':'+f.size+':')===0})[0];
@@ -236,7 +245,7 @@ async function importFile(f){
     if(isCol(plan2))return importCol(f,'arc',a,plan2,title);
     pages=sortPages(imgOnly(a.list));
     if(!pages.length)throw new Error('没有找到图片');
-    n=pages.length;cover=await a.get(pages[0]);
+    n=pages.length;cover=await coverPage(a.get,pages,f.name);
   }
   var b={id:id,size:f.size,name:f.name,kind:kind,title:title,pages:pages,n:n,cover:await thumb(cover),page:0,fav:false,tags:[],added:Date.now()};
   b.linked=await fileKeep(id,f);await metaPut(b);books.push(b);
@@ -286,7 +295,7 @@ async function nestOpen(A,path){
 /* 读出一本子书的页数和封面(内嵌压缩包要先解出来) */
 async function resolveSub(col,s,A){
   var cov;
-  if(s.t==='dir'){cov=await A.get(s.pages[0])}
+  if(s.t==='dir'){cov=col.kind==='arc'?await coverPage(A.get,s.pages,s.title):await A.get(s.pages[0])}
   else{
     var N=await nestOpen(A,s.path);
     if(N.pdf){s.n=N.n;s.pages=[];cov=await N.get(0)}
@@ -336,7 +345,7 @@ async function fillCol(col){
   delete filling[col.id];
 }
 async function importAll(list){
-  msg('');var fails=[],k=0,files=Array.prototype.slice.call(list);
+  msg('');skipNotes=[];var fails=[],k=0,files=Array.prototype.slice.call(list);
   for(var i=0;i<files.length;i++){
     msg('正在导入 '+(i+1)+' / '+files.length+':'+files[i].name);
     try{var r=await importFile(files[i]);if(r==='ok'||r==='back')k++}
@@ -344,6 +353,7 @@ async function importAll(list){
     renderLib();
   }
   msg(fails.length?('以下文件导入失败:'+fails.join('、')):(k?(repN?'有压缩包的目录轻微损坏,已自动修复后导入。个别页面可能有轻微花屏。':''):'这些文件已在书架中。'));
+  if(skipNotes.length)msg(($('msg').textContent+' 已导入,但'+skipNotes.join(';')).trim());
   if(relinked){var rl=relinked;relinked=null;if(rl.subs){openCol=rl;renderLib();fillCol(rl)}else openBook(rl)}
 }
 
@@ -594,7 +604,7 @@ var failWhy={};
 function failImg(i){
   var why=failWhy[i]||'',l1='第 '+(i+1)+' 页读取失败',l2,l3;
   if(why==='timeout'){l2='等了很久没有结果';l3='翻走再翻回来会重试'}
-  else if(cur&&cur.kind==='arc'){l2='这个 RAR / 7z 用了阅读器不支持的压缩方式';l3='请用 7-Zip 转成 CBZ(ZIP)再导入'}
+  else if(cur&&cur.kind==='arc'){l2='这一页损坏,或这个 RAR / 7z 用了阅读器不支持的压缩方式';l3='请用 7-Zip 转成 CBZ(ZIP)再导入'}
   else{l2='这一页的数据读不出来';l3='文件可能损坏;翻走再翻回来会重试'}
   var t=function(y,txt,sz,op){return '<text x="320" y="'+y+'" text-anchor="middle" font-size="'+sz+'" fill="#9aa0aa" fill-opacity="'+op+'" font-family="sans-serif">'+txt+'</text>'};
   var svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">'+t(150,l1,28,1)+t(200,l2,20,.9)+t(235,l3,20,.9)+'</svg>';
@@ -1206,7 +1216,7 @@ var _rl=renderLib;renderLib=function(){_rl.apply(this,arguments);hsync()};
 var _ob=openBook;openBook=async function(b){await _ob(b);hsync()};
 
 /* ---------- 启动 ---------- */
-var APP_VER='v16';   /* 与 sw.js 里的 V = 'kuro-v16' 保持一致(tests 会检查) */
+var APP_VER='v17';   /* 与 sw.js 里的 V = 'kuro-v17' 保持一致(tests 会检查) */
 $('ver').textContent=APP_VER;
 dbOpen().then(metaAll).then(function(all){
   books=all;books.forEach(linkCol);renderLib();
